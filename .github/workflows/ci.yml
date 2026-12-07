@@ -5,6 +5,10 @@ on:
     branches: [master, main]
   pull_request:
 
+permissions:
+  contents: read
+  security-events: write
+
 env:
   NODE_VERSION: "20"
   DATABASE_URL: "postgresql://user:password@localhost:5432/saas_dashboard"
