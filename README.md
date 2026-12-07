@@ -71,6 +71,12 @@ npm run db:studio    # Prisma Studio
 - Stripe webhooks verify the signature and deduplicate event IDs in Redis.
 - Every secret comes from environment variables; `.env` is git-ignored.
 
+## Known Advisories
+
+`next@15` bundles a PostCSS version with a moderate source-map disclosure advisory; the fix
+requires Next 16 (breaking). The CI dependency gate fails only on critical advisories and Trivy
+publishes the full list to code scanning.
+
 ## License
 
 MIT

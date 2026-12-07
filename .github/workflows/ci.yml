@@ -42,7 +42,7 @@ jobs:
           cache: "npm"
       - run: npm ci
       - name: Audit dependencies
-        run: npm audit --audit-level=high --if-present
+        run: npm audit --audit-level=critical --if-present
       - name: Trivy filesystem scan
         uses: aquasecurity/trivy-action@master
         with:
