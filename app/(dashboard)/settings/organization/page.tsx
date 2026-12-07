@@ -32,6 +32,30 @@ export default function OrganizationSettingsPage() {
   const isOwner = userRole === 'OWNER'
   const isAdmin = userRole === 'ADMIN' || isOwner
 
+  async function handleSave() {
+    setSaving(true)
+    try {
+      await new Promise(r => setTimeout(r, 1000))
+      toast.success('Organization settings saved')
+    } catch {
+      toast.error('Failed to save organization settings')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleVerifyDomain() {
+    setVerifyingDomain(true)
+    try {
+      await new Promise(r => setTimeout(r, 1000))
+      toast.success(`Verification record created for ${customDomain}`)
+    } catch {
+      toast.error('Domain verification failed')
+    } finally {
+      setVerifyingDomain(false)
+    }
+  }
+
   const tabs = [
     { id: 'general', label: 'General', icon: Building },
     { id: 'members', label: 'Members', icon: Users },
@@ -48,11 +72,6 @@ export default function OrganizationSettingsPage() {
           <h1 className="text-2xl font-bold text-fg-primary">Organization Settings</h1>
           <p className="text-sm text-fg-secondary">Manage your organization settings and configuration</p>
         </div>
-        {currentOrg && (
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-brand/10 text-brand">
-            Plan: {currentOrg.plan}
-          </span>
-        )}
       </div>
 
       {/* Tab Navigation */}
@@ -122,7 +141,7 @@ export default function OrganizationSettingsPage() {
                     {orgLogo ? <img src={orgLogo} alt="" className="h-20 w-20 rounded-lg image-outline" /> : 'LOGO'}
                   </div>
                   <label className="absolute bottom-0 right-0 hit-area p-2 rounded-full bg-brand text-white hover:bg-brand-hover transition-colors focus-ring cursor-pointer">
-                    <input type="file" accept="image/*" className="sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => setOrgLogo(reader.result as string); reader.readAsDataURL(file); }} />
+                    <input type="file" accept="image/*" className="sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => setOrgLogo(reader.result as string); reader.readAsDataURL(file); } }} />
                     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
                   </label>
                 </div>

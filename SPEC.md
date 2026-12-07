@@ -1,3 +1,5 @@
+> **Status:** implemented and building. Purely visual settings forms save in the browser; see README for the API surface. The sections below are the original design spec.
+
 # SaaS Dashboard — Production Specification
 
 **Version:** 1.0

@@ -1,7 +1,6 @@
 import { hash, verify } from '@node-rs/argon2'
-import { generateSecret, verify as verifyTOTP } from 'otplib'
-import { encrypt, decrypt } from '@node-rs/aes'
-import { randomBytes, createHash } from 'crypto'
+import { authenticator } from 'otplib'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto'
 
 // ============================================
 // PASSWORD HASHING (Argon2id)
@@ -13,7 +12,6 @@ export async function hashPassword(password: string): Promise<string> {
     timeCost: 3,           // 3 iterations
     parallelism: 4,        // 4 threads
     outputLen: 32,
-    type: 'Argon2id',
   })
 }
 
@@ -30,16 +28,16 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 // ============================================
 
 export function generateTOTPSecret(): string {
-  return generateSecret(20) // 160-bit secret
+  return authenticator.generateSecret(20) // 160-bit secret
 }
 
 export function getTOTPUri(secret: string, email: string, issuer = 'SaaS Dashboard'): string {
-  return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`
+  return authenticator.keyuri(email, issuer, secret)
 }
 
 export function verifyTOTPCode(secret: string, code: string): boolean {
   try {
-    return verifyTOTP(code, secret)
+    return authenticator.verify({ token: code, secret })
   } catch {
     return false
   }
@@ -70,7 +68,7 @@ export async function verifyBackupCode(hashedCodes: string[], code: string): Pro
 }
 
 // ============================================
-// ENVELOPE ENCRYPTION (for TOTP secrets, etc.)
+// ENVELOPE ENCRYPTION (AES-256-GCM for TOTP secrets)
 // ============================================
 
 interface EncryptedData {
@@ -79,19 +77,24 @@ interface EncryptedData {
   keyVersion: number
 }
 
+const AUTH_TAG_LENGTH = 16
+
 function getEncryptionKey(): { key: Uint8Array; version: number } {
   const keyB64 = process.env.ENCRYPTION_KEY
   const version = parseInt(process.env.ENCRYPTION_KEY_VERSION || '1', 10)
   if (!keyB64) throw new Error('ENCRYPTION_KEY not configured')
-  return { key: Uint8Array.from(atob(keyB64), c => c.charCodeAt(0)), version }
+  return { key: Uint8Array.from(Buffer.from(keyB64, 'base64')), version }
 }
 
 export function encryptSecret(plaintext: string): EncryptedData {
   const { key, version } = getEncryptionKey()
+  if (key.length !== 32) throw new Error('ENCRYPTION_KEY must be 32 bytes')
   const iv = randomBytes(12)
-  const ciphertext = encrypt(key, new TextEncoder().encode(plaintext), iv)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
+  const ciphertext = Buffer.concat([encrypted, cipher.getAuthTag()])
   return {
-    ciphertext: Buffer.from(ciphertext).toString('base64'),
+    ciphertext: ciphertext.toString('base64'),
     iv: Buffer.from(iv).toString('base64'),
     keyVersion: version,
   }
@@ -99,23 +102,13 @@ export function encryptSecret(plaintext: string): EncryptedData {
 
 export function decryptSecret(data: EncryptedData): string {
   const { key } = getEncryptionKey()
-  const plaintext = decrypt(
-    key,
-    Uint8Array.from(atob(data.ciphertext), c => c.charCodeAt(0)),
-    Uint8Array.from(atob(data.iv), c => c.charCodeAt(0))
-  )
-  return new TextDecoder().decode(plaintext)
-}
-
-// Rotate encryption key (call from cron job)
-export async function rotateEncryptionKey(newKeyB64: string): Promise<void> {
-  // This would be a background job that:
-  // 1. Sets ENCRYPTION_KEY_PREVIOUS = ENCRYPTION_KEY
-  // 2. Sets ENCRYPTION_KEY = newKeyB64
-  // 3. Increments ENCRYPTION_KEY_VERSION
-  // 4. Re-encrypts all TOTP secrets with new key
-  // Implementation requires database migration script
-  throw new Error('Not implemented - run as background job')
+  const payload = Buffer.from(data.ciphertext, 'base64')
+  const iv = Buffer.from(data.iv, 'base64')
+  const tag = payload.subarray(payload.length - AUTH_TAG_LENGTH)
+  const ciphertext = payload.subarray(0, payload.length - AUTH_TAG_LENGTH)
+  const decipher = createDecipheriv('aes-256-gcm', key, iv)
+  decipher.setAuthTag(tag)
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8')
 }
 
 // ============================================

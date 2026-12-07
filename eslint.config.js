@@ -4,17 +4,21 @@ import typescriptEslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 
 export default [
+  { ignores: ['.next/**', 'node_modules/**', 'dist/**', 'coverage/**'] },
   js.configs.recommended,
   ...typescriptEslint.configs.recommended,
-  nextPlugin.configs.recommended,
-  nextPlugin.configs['core-web-vitals'],
-  prettierConfig,
   {
+    languageOptions: {
+      globals: { module: 'readonly', require: 'readonly', process: 'readonly', console: 'readonly' },
+    },
+    plugins: { '@next/next': nextPlugin },
     rules: {
+      ...nextPlugin.configs.recommended.rules,
+      ...nextPlugin.configs['core-web-vitals'].rules,
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      'react/no-unescaped-entities': 'off',
-      'jsx-a11y/anchor-is-valid': 'off',
+      '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
+  prettierConfig,
 ]

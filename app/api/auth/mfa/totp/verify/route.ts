@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest} from 'next/server';
+import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { verifyTOTPCode, decryptSecret } from '@/lib/crypto'
 import prisma from '@/lib/prisma'
@@ -25,14 +26,6 @@ export async function POST(request: NextRequest) {
     if (!valid) {
       return NextResponse.json({ error: 'Invalid code' }, { status: 400 })
     }
-
-    // Store the confirmed secret (already encrypted)
-    await prisma.user.update({
-      where: { id: session.user.id },
-      data: {
-        // totpSecret already stored from enable step
-      },
-    })
 
     return NextResponse.json({ success: true })
   } catch {

@@ -1,10 +1,22 @@
 import { Resend } from 'resend'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+let resendClient: Resend | null = null
+
+function getResend(): Resend | null {
+  const key = process.env.RESEND_API_KEY
+  if (!key) return null
+  if (!resendClient) resendClient = new Resend(key)
+  return resendClient
+}
 
 export async function sendInvitationEmail(email: string, orgName: string, token: string) {
   const inviteUrl = `${process.env.AUTH_URL}/invitations/${token}`
 
+  const resend = getResend()
+  if (!resend) {
+    console.warn('RESEND_API_KEY not configured; skipping email')
+    return
+  }
   try {
     await resend.emails.send({
       from: process.env.EMAIL_FROM!,
@@ -57,6 +69,11 @@ export async function sendInvitationEmail(email: string, orgName: string, token:
 export async function sendPasswordResetEmail(email: string, token: string) {
   const resetUrl = `${process.env.AUTH_URL}/reset-password?token=${token}`
 
+  const resend = getResend()
+  if (!resend) {
+    console.warn('RESEND_API_KEY not configured; skipping email')
+    return
+  }
   try {
     await resend.emails.send({
       from: process.env.EMAIL_FROM!,
@@ -95,6 +112,11 @@ export async function sendPasswordResetEmail(email: string, token: string) {
 }
 
 export async function sendSecurityAlertEmail(email: string, alert: { type: string; message: string; timestamp: Date }) {
+  const resend = getResend()
+  if (!resend) {
+    console.warn('RESEND_API_KEY not configured; skipping email')
+    return
+  }
   try {
     await resend.emails.send({
       from: process.env.EMAIL_FROM!,

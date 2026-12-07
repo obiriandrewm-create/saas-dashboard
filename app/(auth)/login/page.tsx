@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Loader2, Mail, Lock, Eye, EyeOff, Github, Chrome, Window } from 'lucide-react'
+import { Loader2, Mail, Lock, Eye, EyeOff, Github, Chrome, AppWindow } from 'lucide-react'
 import { toast } from 'sonner'
 
 const loginSchema = z.object({
@@ -19,7 +19,7 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
@@ -259,7 +259,7 @@ export default function LoginPage() {
           className="hit-area press-scale inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-bg-primary py-2.5 text-sm font-medium text-fg-primary hover:bg-bg-secondary transition-colors focus-ring disabled:opacity-50"
           type="button"
         >
-          <Window className="h-5 w-5" aria-hidden="true" />
+          <AppWindow className="h-5 w-5" aria-hidden="true" />
           Microsoft
         </button>
       </div>
@@ -271,5 +271,13 @@ export default function LoginPage() {
         </Link>
       </p>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageInner />
+    </Suspense>
   )
 }

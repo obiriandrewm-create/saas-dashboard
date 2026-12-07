@@ -1,9 +1,18 @@
 import Stripe from 'stripe'
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: process.env.STRIPE_API_VERSION as Stripe.LatestApiVersion,
-  typescript: true,
-})
+let stripeClient: Stripe | null = null
+
+export function getStripe(): Stripe {
+  if (!stripeClient) {
+    const key = process.env.STRIPE_SECRET_KEY
+    if (!key) throw new Error('STRIPE_SECRET_KEY not configured')
+    stripeClient = new Stripe(key, {
+      apiVersion: process.env.STRIPE_API_VERSION as Stripe.LatestApiVersion,
+      typescript: true,
+    })
+  }
+  return stripeClient
+}
 
 export const PLANS = {
   FREE: {
@@ -61,7 +70,7 @@ export async function createCheckoutSession({
   cancelUrl: string
   metadata?: Record<string, string>
 }) {
-  return stripe.checkout.sessions.create({
+  return getStripe().checkout.sessions.create({
     customer: customerId,
     mode: 'subscription',
     line_items: [{ price: priceId, quantity: 1 }],
@@ -83,35 +92,35 @@ export async function createPortalSession({
   customerId: string
   returnUrl: string
 }) {
-  return stripe.billingPortal.sessions.create({
+  return getStripe().billingPortal.sessions.create({
     customer: customerId,
     return_url: returnUrl,
   })
 }
 
 export async function getSubscription(subscriptionId: string) {
-  return stripe.subscriptions.retrieve(subscriptionId, {
+  return getStripe().subscriptions.retrieve(subscriptionId, {
     expand: ['default_payment_method', 'latest_invoice', 'items.data.price.product'],
   })
 }
 
 export async function updateSubscription(subscriptionId: string, params: Stripe.SubscriptionUpdateParams) {
-  return stripe.subscriptions.update(subscriptionId, params)
+  return getStripe().subscriptions.update(subscriptionId, params)
 }
 
 export async function cancelSubscription(subscriptionId: string, atPeriodEnd = true) {
   if (atPeriodEnd) {
-    return stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: true })
+    return getStripe().subscriptions.update(subscriptionId, { cancel_at_period_end: true })
   }
-  return stripe.subscriptions.cancel(subscriptionId)
+  return getStripe().subscriptions.cancel(subscriptionId)
 }
 
 export async function resumeSubscription(subscriptionId: string) {
-  return stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: false })
+  return getStripe().subscriptions.update(subscriptionId, { cancel_at_period_end: false })
 }
 
 export async function createCustomer(email: string, name: string, metadata?: Record<string, string>) {
-  return stripe.customers.create({ email, name, metadata })
+  return getStripe().customers.create({ email, name, metadata })
 }
 
 export async function reportUsage({
@@ -123,7 +132,7 @@ export async function reportUsage({
   quantity: number
   timestamp?: number
 }) {
-  return stripe.subscriptionItems.createUsageRecord(subscriptionItemId, {
+  return getStripe().subscriptionItems.createUsageRecord(subscriptionItemId, {
     quantity,
     timestamp,
     action: 'increment',

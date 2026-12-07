@@ -22,6 +22,7 @@ import {
   Sun,
   Moon,
   User,
+  ShieldCheck,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { toast } from 'sonner'

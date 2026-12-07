@@ -84,8 +84,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (!totpCode) {
             throw new Error('TOTP_REQUIRED')
           }
-          const { verifyTOTP } = await import('@/lib/crypto')
-          const totpValid = verifyTOTP(user.totpSecret, totpCode)
+          const { decryptSecret, verifyTOTPCode } = await import('@/lib/crypto')
+          const totpValid = verifyTOTPCode(decryptSecret(JSON.parse(user.totpSecret)), totpCode)
           if (!totpValid) return null
         }
 
@@ -127,7 +127,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     MicrosoftEntraID({
       clientId: process.env.MICROSOFT_CLIENT_ID,
       clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-      tenantId: process.env.MICROSOFT_TENANT_ID || 'common',
       authorization: {
         params: {
           scope: 'openid email profile User.Read',
@@ -138,6 +137,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, account, profile }) {
       if (account?.provider === 'credentials') return true
+      if (!account) return true
 
       // OAuth: check if user exists, link accounts
       const existingUser = await prisma.user.findUnique({
@@ -188,6 +188,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   events: {
     async createUser({ user }) {
+      if (!user.id) return
       // Create default organization for new user
       await prisma.organization.create({
         data: {

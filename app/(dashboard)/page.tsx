@@ -1,7 +1,7 @@
 'use client'
 
 import { useSession } from 'next-auth/react'
-import { Users, CreditCard, Plug, FileText, TrendingUp, Activity } from 'lucide-react'
+import { Users, CreditCard, Plug, FileText, TrendingUp, Activity, Key } from 'lucide-react'
 import Link from 'next/link'
 
 const stats = [

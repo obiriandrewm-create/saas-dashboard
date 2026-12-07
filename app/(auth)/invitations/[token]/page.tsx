@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Mail, Loader2, Check, AlertCircle, Shield, Users, Building } from 'lucide-react'
+import { Mail, Loader2, Check, AlertCircle, Shield, Users, Building, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 
 const acceptSchema = z.object({

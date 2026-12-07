@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Loader2, Mail, Lock, User, Eye, EyeOff, Github, Chrome, Window, ShieldCheck } from 'lucide-react'
+import { Loader2, Mail, Lock, User, Eye, EyeOff, Github, Chrome, AppWindow, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 
 const registerSchema = z.object({
@@ -37,7 +37,7 @@ export default function RegisterPage() {
     defaultValues: { terms: false },
   })
 
-  const password = watch('password')
+  const password = watch('password') ?? ''
 
   const onSubmit = async (data: RegisterForm) => {
     setIsLoading(true)
@@ -304,7 +304,7 @@ export default function RegisterPage() {
           className="hit-area press-scale inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-bg-primary py-2.5 text-sm font-medium text-fg-primary hover:bg-bg-secondary transition-colors focus-ring disabled:opacity-50"
           type="button"
         >
-          <Window className="h-5 w-5" aria-hidden="true" />
+          <AppWindow className="h-5 w-5" aria-hidden="true" />
           Microsoft
         </button>
       </div>

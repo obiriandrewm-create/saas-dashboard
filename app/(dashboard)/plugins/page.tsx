@@ -329,7 +329,7 @@ export default function PluginsPage() {
                       <Icon className="h-8 w-8" />
                     </div>
                     {plugin.isOfficial && (
-                      <Shield className="h-4 w-4 text-brand flex-shrink-0" aria-label="Official plugin" title="Official plugin" />
+                      <Shield className="h-4 w-4 text-brand flex-shrink-0" aria-label="Official plugin" />
                     )}
                   </div>
                   <h3 className="font-semibold text-fg-primary mb-1">{plugin.name}</h3>

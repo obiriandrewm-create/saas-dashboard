@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest} from 'next/server';
+import { NextResponse } from 'next/server'
+import type Stripe from 'stripe'
 import { headers } from 'next/headers'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import prisma from '@/lib/prisma'
-import { getRedis } from '@/middleware'
+import { getRedis } from '@/lib/redis'
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!
 
@@ -12,7 +14,7 @@ async function handleWebhook(event: Stripe.Event) {
   const existing = await redis.get(key)
   if (existing) return { received: true, duplicate: true }
 
-  await redis.setex(key, 604800, JSON.stringify({ status: 'processed', processedAt: new Date().toISOString() }))
+  await redis.setEx(key, 604800, JSON.stringify({ status: 'processed', processedAt: new Date().toISOString() }))
 
   try {
     switch (event.type) {
@@ -70,7 +72,7 @@ async function handleSubscriptionChange(subscription: Stripe.Subscription) {
         cancelAtPeriodEnd: subscription.cancel_at_period_end,
         canceledAt: subscription.canceled_at ? new Date(subscription.canceled_at * 1000) : null,
         trialEnd: subscription.trial_end ? new Date(subscription.trial_end * 1000) : null,
-        quantity: subscription.quantity,
+        quantity: subscription.items?.data?.[0]?.quantity ?? 1,
         metadata: subscription.metadata as any,
       },
       update: {
@@ -81,7 +83,7 @@ async function handleSubscriptionChange(subscription: Stripe.Subscription) {
         cancelAtPeriodEnd: subscription.cancel_at_period_end,
         canceledAt: subscription.canceled_at ? new Date(subscription.canceled_at * 1000) : null,
         trialEnd: subscription.trial_end ? new Date(subscription.trial_end * 1000) : null,
-        quantity: subscription.quantity,
+        quantity: subscription.items?.data?.[0]?.quantity ?? 1,
         metadata: subscription.metadata as any,
       },
     })
@@ -140,7 +142,7 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
 async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
   if (!invoice.subscription) return
 
-  const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string)
+  const subscription = await getStripe().subscriptions.retrieve(invoice.subscription as string)
   const orgId = subscription.metadata.orgId
   if (!orgId) return
 
@@ -153,7 +155,7 @@ async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
       amountPaid: invoice.amount_paid,
       amountRemaining: invoice.amount_remaining,
       currency: invoice.currency,
-      status: mapInvoiceStatus(invoice.status),
+      status: mapInvoiceStatus(invoice.status ?? 'draft'),
       hostedInvoiceUrl: invoice.hosted_invoice_url,
       invoicePdfUrl: invoice.invoice_pdf,
       periodStart: new Date(invoice.period_start * 1000),
@@ -162,7 +164,7 @@ async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
     update: {
       amountPaid: invoice.amount_paid,
       amountRemaining: invoice.amount_remaining,
-      status: mapInvoiceStatus(invoice.status),
+      status: mapInvoiceStatus(invoice.status ?? 'draft'),
       hostedInvoiceUrl: invoice.hosted_invoice_url,
       invoicePdfUrl: invoice.invoice_pdf,
     },
@@ -183,7 +185,7 @@ async function handlePaymentSucceeded(invoice: Stripe.Invoice) {
 async function handlePaymentFailed(invoice: Stripe.Invoice) {
   if (!invoice.subscription) return
 
-  const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string)
+  const subscription = await getStripe().subscriptions.retrieve(invoice.subscription as string)
   const orgId = subscription.metadata.orgId
   if (!orgId) return
 
@@ -196,14 +198,14 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
       amountPaid: invoice.amount_paid,
       amountRemaining: invoice.amount_remaining,
       currency: invoice.currency,
-      status: mapInvoiceStatus(invoice.status),
+      status: mapInvoiceStatus(invoice.status ?? 'draft'),
       hostedInvoiceUrl: invoice.hosted_invoice_url,
       invoicePdfUrl: invoice.invoice_pdf,
       periodStart: new Date(invoice.period_start * 1000),
       periodEnd: new Date(invoice.period_end * 1000),
     },
     update: {
-      status: mapInvoiceStatus(invoice.status),
+      status: mapInvoiceStatus(invoice.status ?? 'draft'),
     },
   })
 
@@ -238,7 +240,7 @@ async function handleCustomerUpdated(customer: Stripe.Customer) {
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (session.mode === 'subscription' && session.subscription) {
-    const subscription = await stripe.subscriptions.retrieve(session.subscription as string)
+    const subscription = await getStripe().subscriptions.retrieve(session.subscription as string)
     const orgId = subscription.metadata.orgId
     if (!orgId) return
 
@@ -305,7 +307,7 @@ export async function POST(request: NextRequest) {
   let event: Stripe.Event
 
   try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
+    event = getStripe().webhooks.constructEvent(body, signature, webhookSecret)
   } catch (err) {
     console.error('Webhook signature verification failed:', err)
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })

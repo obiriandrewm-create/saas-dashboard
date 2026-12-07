@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { CreditCard, ShieldCheck, Users } from 'lucide-react'
+
+const ICONS = { ShieldCheck, Users, CreditCard } as const
 
 export default function HomePage() {
   return (
@@ -47,15 +50,15 @@ export default function HomePage() {
         </div>
 
         <p className="text-sm text-fg-muted">
-          Built with Next.js 15, React 19, Prisma, NextAuth.js v5, Tailwind CSS v4, Radix UI
+          Built with Next.js 15, React 18, Prisma, NextAuth.js v5, Tailwind CSS v4
         </p>
       </div>
     </main>
   )
 }
 
-function FeatureCard({ icon: IconName, title, description }: { icon: string; title: string; description: string }) {
-  const Icon = (await import('lucide-react'))[IconName as keyof typeof import('lucide-react')]
+function FeatureCard({ icon, title, description }: { icon: keyof typeof ICONS; title: string; description: string }) {
+  const Icon = ICONS[icon]
   return (
     <div className="surface-1 rounded-xl border border-border p-6 space-y-3 transition-shadow hover:shadow-md">
       <Icon className="h-6 w-6 text-brand" aria-hidden="true" />

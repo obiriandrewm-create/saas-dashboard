@@ -129,7 +129,7 @@ export default function SettingsPage() {
                   {avatarUrl ? <img src={avatarUrl} alt="" className="h-24 w-24 rounded-full image-outline" /> : name?.charAt(0).toUpperCase() || 'U'}
                 </div>
                 <label className="absolute bottom-0 right-0 hit-area p-2 rounded-full bg-brand text-white hover:bg-brand-hover transition-colors focus-ring cursor-pointer">
-                  <input type="file" accept="image/*" className="sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => setAvatarUrl(reader.result as string); reader.readAsDataURL(file); }} />
+                  <input type="file" accept="image/*" className="sr-only" onChange={e => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => setAvatarUrl(reader.result as string); reader.readAsDataURL(file); } }} />
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
                 </label>
               </div>

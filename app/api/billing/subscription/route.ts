@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest} from 'next/server';
+import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { createCheckoutSession, createPortalSession, getSubscription, updateSubscription, cancelSubscription, resumeSubscription } from '@/lib/stripe'
@@ -96,8 +97,8 @@ export async function POST(request: NextRequest) {
 }
 
 async function createStripeCustomer(orgId: string, name: string, email: string) {
-  const { stripe } = await import('@/lib/stripe')
-  return stripe.customers.create({
+  const { getStripe } = await import('@/lib/stripe')
+  return getStripe().customers.create({
     email,
     name,
     metadata: { orgId },

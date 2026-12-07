@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Plus, Key, Copy, Trash2, Check, Loader2, AlertTriangle, Calendar, Clock, Shield, Search } from 'lucide-react'
+import { Plus, Key, Copy, Trash2, Check, Loader2, AlertTriangle, Calendar, Clock, Shield, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 const mockApiKeys = [
