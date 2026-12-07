@@ -4,7 +4,7 @@ import typescriptEslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 
 export default [
-  { ignores: ['.next/**', 'node_modules/**', 'dist/**', 'coverage/**'] },
+  { ignores: ['.next/**', 'node_modules/**', 'dist/**', 'coverage/**', 'next-env.d.ts'] },
   js.configs.recommended,
   ...typescriptEslint.configs.recommended,
   {
