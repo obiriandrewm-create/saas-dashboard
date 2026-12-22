@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { CreditCard, Check, X, Loader2, ArrowUp, ArrowDown, Shield, Crown, Users, Zap } from 'lucide-react'
 import { toast } from 'sonner'
+import { formatDate } from '@/lib/format'
 
 const plans = [
   {
@@ -200,10 +201,10 @@ export default function BillingPage() {
                 <h2 className="text-lg font-semibold text-fg-primary">{currentPlan.name} Plan</h2>
                 <p className="text-sm text-fg-secondary">
                   {isCanceled
-                    ? `Cancels on ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}`
+                    ? `Cancels on ${formatDate(subscription.currentPeriodEnd)}`
                     : isPastDue
                     ? 'Payment past due — update payment method'
-                    : `Renews on ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}`}
+                    : `Renews on ${formatDate(subscription.currentPeriodEnd)}`}
                 </p>
               </div>
             </div>

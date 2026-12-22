@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { Plus, Key, Copy, Trash2, Check, Loader2, AlertTriangle, Calendar, Clock, Shield, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { formatDate, isExpired } from '@/lib/format'
 
 const mockApiKeys = [
   { id: '1', name: 'Production API', prefix: 'sk_live_abc1', permissions: ['projects:read', 'projects:write', 'members:read'], lastUsed: '2 hours ago', expiresAt: '2025-12-31', createdAt: '2024-01-15', revoked: false },
@@ -108,15 +109,6 @@ export default function ApiKeysPage() {
     }
   }
 
-  function formatDate(dateStr: string | null) {
-    if (!dateStr) return 'Never'
-    return new Date(dateStr).toLocaleDateString()
-  }
-
-  function isExpired(expiresAt: string | null) {
-    if (!expiresAt) return false
-    return new Date(expiresAt) < new Date()
-  }
 
   return (
     <div className="space-y-6">
