@@ -1,61 +1,91 @@
 import { test, expect } from 'vitest'
+import { aggregateUsage, applyUsageLimits, USAGE_LIMITS, type UsageRecordInput } from './billing-usage'
 
-// -- Billing usage aggregation logic ---------------------------------------------
+// These import the real module the API route uses — no re-implementation.
 
-test('usage aggregation counts quantities per metric', () => {
-  // Simulate the reduce logic from app/api/billing/usage/route.ts
-  const usageRecords = [
+test('aggregateUsage sums quantities per metric', () => {
+  const records: UsageRecordInput[] = [
     { metric: 'api_calls', quantity: 1000 },
     { metric: 'seats', quantity: 2 },
     { metric: 'api_calls', quantity: 500 },
     { metric: 'storage_gb', quantity: 3 },
   ]
 
-  const aggregated = usageRecords.reduce((acc, record) => {
-    if (!acc[record.metric]) {
-      acc[record.metric] = { metric: record.metric, current: 0, limit: null }
-    }
-    acc[record.metric].current += record.quantity
-    return acc as Record<string, { metric: string; current: number; limit: number | null }>
-  }, {} as any)
+  const result = aggregateUsage(records)
 
-  expect(aggregated.api_calls.current).toBe(1500)
-  expect(aggregated.seats.current).toBe(2)
-  expect(aggregated.storage_gb.current).toBe(3)
-  expect(Object.keys(aggregated)).toHaveLength(3)
+  expect(result).toHaveLength(3)
+  expect(result.find(r => r.metric === 'api_calls')?.current).toBe(1500)
+  expect(result.find(r => r.metric === 'seats')?.current).toBe(2)
+  expect(result.find(r => r.metric === 'storage_gb')?.current).toBe(3)
 })
 
-test('usage aggregation adds limits and calculates percentages', () => {
-  // Simulate the limits and percentage logic from app/api/billing/usage/route.ts
-  const limits: Record<string, number | null> = {
-    api_calls: 100000,
-    seats: 5,
-    storage_gb: 10,
-    projects: 10,
+test('aggregateUsage preserves first-seen metric order', () => {
+  const result = aggregateUsage([
+    { metric: 'storage_gb', quantity: 1 },
+    { metric: 'api_calls', quantity: 1 },
+    { metric: 'seats', quantity: 1 },
+  ])
+
+  expect(result.map(r => r.metric)).toEqual(['storage_gb', 'api_calls', 'seats'])
+})
+
+test('aggregateUsage returns an empty array for no records', () => {
+  expect(aggregateUsage([])).toEqual([])
+})
+
+test('aggregateUsage leaves limit null before limits are applied', () => {
+  for (const row of aggregateUsage([{ metric: 'api_calls', quantity: 5 }])) {
+    expect(row.limit).toBeNull()
   }
+})
 
-  const aggregated = {
-    api_calls: { metric: 'api_calls', current: 150000, limit: 100000 },
-    seats: { metric: 'seats', current: 3, limit: 5 },
-    storage_gb: { metric: 'storage_gb', current: 7, limit: 10 },
-    projects: { metric: 'projects', current: 2, limit: 10 },
-  }
+test('aggregateUsage handles negative quantities (usage corrections)', () => {
+  const result = aggregateUsage([
+    { metric: 'api_calls', quantity: 100 },
+    { metric: 'api_calls', quantity: -30 },
+  ])
 
-  const result = Object.entries(aggregated).map(([metric, data]) => ({
-    metric,
-    current: data.current,
-    limit: data.limit,
-    percentage: limits[metric]
-      ? Math.min(100, (data.current / limits[metric]!) * 100)
-      : 0,
-  }))
+  expect(result[0].current).toBe(70)
+})
 
-  // api_calls: 150000/100000 = 150% -> capped at 100
-  expect(result.find(r => r.metric === 'api_calls')?.percentage).toBe(100)
-  // seats: 3/5 = 60%
-  expect(result.find(r => r.metric === 'seats')?.percentage).toBeCloseTo(60)
-  // storage_gb: 7/10 = 70%
-  expect(result.find(r => r.metric === 'storage_gb')?.percentage).toBeCloseTo(70)
-  // projects: 2/10 = 20%
-  expect(result.find(r => r.metric === 'projects')?.percentage).toBeCloseTo(20)
+test('applyUsageLimits attaches the plan ceiling for known metrics', () => {
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'seats', quantity: 3 }]))
+
+  expect(result[0].limit).toBe(USAGE_LIMITS.seats)
+  expect(result[0].limit).toBe(5)
+})
+
+test('applyUsageLimits computes utilisation as a percentage', () => {
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'seats', quantity: 3 }]))
+  expect(result[0].percentage).toBeCloseTo(60, 10)
+})
+
+test('applyUsageLimits clamps overages at 100 percent', () => {
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'api_calls', quantity: 150000 }]))
+  expect(result[0].percentage).toBe(100)
+})
+
+test('applyUsageLimits reports 0 percent for an unmetered metric', () => {
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'not_metered', quantity: 42 }]))
+
+  expect(result[0].limit).toBeNull()
+  expect(result[0].percentage).toBe(0)
+  expect(result[0].current).toBe(42)
+})
+
+test('applyUsageLimits accepts an explicit limit table', () => {
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'seats', quantity: 2 }]), { seats: 4 })
+  expect(result[0].percentage).toBeCloseTo(50, 10)
+})
+
+test('applyUsageLimits treats a zero limit as unmetered rather than infinite', () => {
+  // Guard: dividing by zero would otherwise yield Infinity% and break the meter UI.
+  const result = applyUsageLimits(aggregateUsage([{ metric: 'seats', quantity: 5 }]), { seats: 0 })
+
+  expect(result[0].percentage).toBe(0)
+  expect(Number.isFinite(result[0].percentage)).toBe(true)
+})
+
+test('USAGE_LIMITS defines exactly the four metered metrics', () => {
+  expect(Object.keys(USAGE_LIMITS).sort()).toEqual(['api_calls', 'projects', 'seats', 'storage_gb'])
 })
