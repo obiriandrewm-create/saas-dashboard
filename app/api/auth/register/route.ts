@@ -2,13 +2,7 @@ import type { NextRequest} from 'next/server';
 import { NextResponse } from 'next/server'
 import { hashPassword, generateSessionToken, hashSessionToken } from '@/lib/crypto'
 import prisma from '@/lib/prisma'
-import { z } from 'zod'
-
-const registerSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  password: z.string().min(8).max(128),
-})
+import { registerSchema, normalizeEmail, organizationSlugFor } from '@/lib/validation'
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,8 +22,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { name, email, password } = parsed.data
-    const normalizedEmail = email.toLowerCase()
+    const { name, password } = parsed.data
+    const normalizedEmail = normalizeEmail(parsed.data.email)
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -77,7 +71,7 @@ export async function POST(request: NextRequest) {
     })
 
     // Create default organization
-    const orgSlug = `${normalizedEmail.split('@')[0]}-${Date.now()}`.toLowerCase()
+    const orgSlug = organizationSlugFor(normalizedEmail, Date.now())
     await prisma.organization.create({
       data: {
         name: `${name}'s Workspace`,

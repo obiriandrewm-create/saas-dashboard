@@ -1,7 +1,9 @@
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { authorizeMembership, PRIVILEGED_ROLES } from '@/lib/authz'
+import { buildPaginationMeta, parsePagination } from '@/lib/pagination'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -13,13 +15,13 @@ export async function GET(request: NextRequest) {
   const membership = await prisma.organizationMember.findUnique({
     where: { organizationId_userId: { organizationId: orgId, userId: session.user.id } },
   })
-  if (!membership || !['OWNER', 'ADMIN'].includes(membership.role)) {
+  // Audit logs are privileged: active OWNER/ADMIN only.
+  if (authorizeMembership(membership, { roles: PRIVILEGED_ROLES }) !== 'ok') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   const { searchParams } = new URL(request.url)
-  const page = parseInt(searchParams.get('page') || '1')
-  const pageSize = Math.min(parseInt(searchParams.get('pageSize') || '20'), 100)
+  const { page, pageSize } = parsePagination(searchParams)
   const action = searchParams.get('action')
   const severity = searchParams.get('severity')
   const userId = searchParams.get('userId')
@@ -51,6 +53,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     data: logs,
-    pagination: { page, pageSize, totalItems: total, totalPages: Math.ceil(total / pageSize) },
+    pagination: buildPaginationMeta({ page, pageSize }, total),
   })
 }
