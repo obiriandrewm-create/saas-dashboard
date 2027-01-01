@@ -1,7 +1,8 @@
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { authorizeMembership, PRIVILEGED_ROLES } from '@/lib/authz'
 
 export async function GET(
   request: NextRequest,
@@ -14,7 +15,8 @@ export async function GET(
   const membership = await prisma.organizationMember.findUnique({
     where: { organizationId_userId: { organizationId: orgId, userId: session.user.id } },
   })
-  if (!membership || !['OWNER', 'ADMIN'].includes(membership.role)) {
+  // Active OWNER/ADMIN only — a suspended admin cannot read pending invitations.
+  if (authorizeMembership(membership, { roles: PRIVILEGED_ROLES }) !== 'ok') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

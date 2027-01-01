@@ -5,16 +5,26 @@ import { headers } from 'next/headers'
 import { getStripe } from '@/lib/stripe'
 import prisma from '@/lib/prisma'
 import { getRedis } from '@/lib/redis'
+import { mapInvoiceStatus, mapSubscriptionStatus } from '@/lib/stripe-status'
+import {
+  WEBHOOK_DEDUPE_TTL_SECONDS,
+  webhookDedupeKey,
+  webhookResult,
+} from '@/lib/webhook-events'
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!
 
 async function handleWebhook(event: Stripe.Event) {
   const redis = getRedis()
-  const key = `webhook:${event.id}`
+  const key = webhookDedupeKey(event.id)
   const existing = await redis.get(key)
-  if (existing) return { received: true, duplicate: true }
+  if (existing) return webhookResult(true)
 
-  await redis.setEx(key, 604800, JSON.stringify({ status: 'processed', processedAt: new Date().toISOString() }))
+  await redis.setEx(
+    key,
+    WEBHOOK_DEDUPE_TTL_SECONDS,
+    JSON.stringify({ status: 'processed', processedAt: new Date().toISOString() })
+  )
 
   try {
     switch (event.type) {
@@ -255,31 +265,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       },
     })
   }
-}
-
-function mapSubscriptionStatus(status: Stripe.Subscription.Status): 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'INCOMPLETE' | 'INCOMPLETE_EXPIRED' | 'PAUSED' | 'UNPAID' {
-  const map: Record<string, any> = {
-    trialing: 'TRIALING',
-    active: 'ACTIVE',
-    past_due: 'PAST_DUE',
-    canceled: 'CANCELED',
-    incomplete: 'INCOMPLETE',
-    incomplete_expired: 'INCOMPLETE_EXPIRED',
-    paused: 'PAUSED',
-    unpaid: 'UNPAID',
-  }
-  return map[status] || 'INCOMPLETE'
-}
-
-function mapInvoiceStatus(status: string): 'DRAFT' | 'OPEN' | 'PAID' | 'VOID' | 'UNCOLLECTIBLE' {
-  const map: Record<string, any> = {
-    draft: 'DRAFT',
-    open: 'OPEN',
-    paid: 'PAID',
-    void: 'VOID',
-    uncollectible: 'UNCOLLECTIBLE',
-  }
-  return map[status] || 'OPEN'
 }
 
 function getPlanFromPriceId(priceId: string): 'FREE' | 'PRO' | 'TEAM' | 'ENTERPRISE' | null {

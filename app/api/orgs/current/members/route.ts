@@ -1,9 +1,11 @@
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { generateInvitationToken, hashInvitationToken } from '@/lib/crypto'
 import { sendInvitationEmail } from '@/lib/email'
+import { authorizeMembership, PRIVILEGED_ROLES } from '@/lib/authz'
+import { inviteSchema, normalizeEmail } from '@/lib/validation'
 
 export async function POST(request: NextRequest) {
   const session = await auth()
@@ -15,14 +17,18 @@ export async function POST(request: NextRequest) {
   const membership = await prisma.organizationMember.findUnique({
     where: { organizationId_userId: { organizationId: orgId, userId: session.user.id } },
   })
-  if (!membership || !['OWNER', 'ADMIN'].includes(membership.role)) {
+  // Inviting requires an active OWNER/ADMIN — a suspended admin is rejected.
+  if (authorizeMembership(membership, { roles: PRIVILEGED_ROLES }) !== 'ok') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { email, role } = await request.json()
-  if (!email || !email.includes('@')) {
-    return NextResponse.json({ error: 'Invalid email' }, { status: 400 })
+  const parsed = inviteSchema.safeParse(await request.json())
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid email or role' }, { status: 400 })
   }
+
+  const email = normalizeEmail(parsed.data.email)
+  const role = parsed.data.role ?? 'MEMBER'
 
   const existingMember = await prisma.organizationMember.findFirst({
     where: { organizationId: orgId, user: { email } },
@@ -46,7 +52,7 @@ export async function POST(request: NextRequest) {
     data: {
       organizationId: orgId,
       email,
-      role: role || 'MEMBER',
+      role,
       token: tokenHash,
       invitedBy: session.user.id,
       expiresAt,

@@ -1,7 +1,9 @@
-import type { NextRequest} from 'next/server';
+import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { billingPeriodFor } from '@/lib/billing-period'
+import { aggregateUsage, applyUsageLimits } from '@/lib/billing-usage'
 
 export async function GET() {
   const session = await auth()
@@ -19,42 +21,20 @@ export async function GET() {
     return NextResponse.json({ usage: [] })
   }
 
-  const now = new Date()
-  const periodStart = new Date(now.getFullYear(), now.getMonth(), 1)
-  const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+  // UTC month boundaries: the previous local-time version shifted with the
+  // server timezone and silently dropped the final day of the month.
+  const period = billingPeriodFor(new Date())
 
   const usage = await prisma.usageRecord.findMany({
     where: {
       organizationId: orgId,
       subscriptionId: subscription.id,
-      timestamp: { gte: periodStart, lte: periodEnd },
+      timestamp: { gte: period.start, lte: period.end },
     },
     orderBy: { timestamp: 'desc' },
   })
 
-  // Aggregate by metric
-  const aggregated = usage.reduce((acc, record) => {
-    if (!acc[record.metric]) {
-      acc[record.metric] = { metric: record.metric, current: 0, limit: null }
-    }
-    acc[record.metric].current += record.quantity
-    return acc
-  }, {} as Record<string, { metric: string; current: number; limit: number | null }>)
-
-  // Add limits based on plan (simplified)
-  const limits: Record<string, number | null> = {
-    api_calls: 100000,
-    seats: 5,
-    storage_gb: 10,
-    projects: 10,
-  }
-
-  const result = Object.entries(aggregated).map(([metric, data]) => ({
-    metric,
-    current: data.current,
-    limit: limits[metric] || null,
-    percentage: limits[metric] ? Math.min(100, (data.current / limits[metric]!) * 100) : 0,
-  }))
+  const result = applyUsageLimits(aggregateUsage(usage))
 
   return NextResponse.json({ usage: result })
 }
